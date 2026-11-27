@@ -7,7 +7,7 @@ falling samosas, jalebis and laddoos. Watch out for spicy chillies 🌶 and slip
 - A chilli turns him red, steam comes out of his ears and he breathes fire.
 - A banana peel makes him slip and spin.
 - Golden samosa = +5, hearts give back a life, 10 catches in a row = double points.
-- Patlu walks around shouting advice.
+- Motu (deep, slow voice) and Patlu (squeaky, fast voice) talk out loud in Hindi using the phone's speech engine.
 
 ## Get the APK
 Every push runs the **Build APK** GitHub Action. Download `SamosaParty.apk` from the

@@ -2,6 +2,9 @@ package com.family.samosaparty;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import java.util.Locale;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
@@ -10,6 +13,38 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
+    private volatile boolean hindi = false;
+
+    /** Lets the game make Motu and Patlu talk using the phone's speech engine. */
+    public class Voice {
+        @JavascriptInterface
+        public void speak(String hiText, String enText, float pitch, float rate) {
+            if (!ttsReady) return;
+            tts.setPitch(pitch);
+            tts.setSpeechRate(rate);
+            tts.speak(hindi ? hiText : enText, TextToSpeech.QUEUE_FLUSH, null, "line");
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            if (ttsReady) tts.stop();
+        }
+    }
+
+    private void initVoice() {
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) return;
+            int r = tts.setLanguage(new Locale("hi", "IN"));
+            hindi = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+            if (!hindi) {
+                r = tts.setLanguage(new Locale("en", "IN"));
+                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.ENGLISH);
+            }
+            ttsReady = true;
+        });
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -21,6 +56,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
+        initVoice();
+        web.addJavascriptInterface(new Voice(), "AndroidVoice");
         setContentView(web);
         hideBars();
         web.loadUrl("file:///android_asset/index.html");
@@ -45,7 +82,14 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         web.evaluateJavascript("window.appPause && window.appPause()", null);
+        if (ttsReady) tts.stop();
         web.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        super.onDestroy();
     }
 
     @Override
