@@ -36,10 +36,18 @@ let AC = null, ENG = null, muted = false, musicOn = false;
 function audio() {
   if (!AC) {
     try { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) {}
-    if (AC && window.SamosaAudio) { ENG = SamosaAudio.createEngine(AC); ENG.setMuted(muted); }
+    if (AC && window.SamosaAudio) { ENG = SamosaAudio.createEngine(AC); ENG.setMuted(muted); loadMySounds(); }
   }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
+}
+// Lists assets/sounds/ (the Android app answers directly; in a browser, sounds/list.json if present)
+function loadMySounds() {
+  let files = null;
+  try { if (window.AndroidAssets) files = JSON.parse(AndroidAssets.list('sounds')); } catch (e) {}
+  const go = f => ENG.loadCustom(f).then(n => { if (n.length) console.log('custom sounds:', n.join(', ')); });
+  if (files) return go(files);
+  fetch('sounds/list.json').then(r => r.json()).then(go).catch(() => {});
 }
 const panOf = x => ((x != null ? x : W / 2) / W * 2 - 1) * 0.6;
 function sfx(name, o = {}) { if (!ENG || muted) return; audio(); ENG.play(name, o); }
@@ -113,13 +121,15 @@ function talk(who, key, important = false, delay = 0) {
   if (muted) return;
   const now = performance.now() + delay;
   if (!important && now < voiceBusyUntil) return;
+  const clip = ENG && ENG.has('say_' + key) ? 'say_' + key : null;
   const [hi, en] = pick(LINES[key]);
-  const dur = 450 + en.length * 75 / VOICE[who].rate;
+  const dur = clip ? ENG.clipLength(clip) * 1000 + 150 : 450 + en.length * 75 / VOICE[who].rate;
   voiceBusyUntil = now + dur;
   const go = () => {
     if (muted || (state === 'over' && key !== 'over') || state === 'paused') return;
     talking[who] = dur / 1000;
     const v = VOICE[who];
+    if (clip) { hush(); ENG.play(clip, { vary: 0, pan: who === 'motu' ? panOf(motu.x) : panOf(patlu.x) }); return; }
     if (window.AndroidVoice) { try { window.AndroidVoice.speak(hi, en, v.pitch, v.rate); return; } catch (e) {} }
     if (window.speechSynthesis) {
       speechSynthesis.cancel();

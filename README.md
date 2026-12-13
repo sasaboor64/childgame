@@ -19,6 +19,11 @@ the real sound is made, rendered into audio samples when the game starts, then p
 - 2-4 variations per sound plus small random pitch changes, so repeats don't sound robotic. Sounds
   pan left/right to follow Motu, and the music gets quieter while the characters talk
 
+### Use your own sound files
+Drop audio files into `app/src/main/assets/sounds/` (e.g. `burp.mp3`, `crunch_1.mp3`, `say_yum.mp3`, `music.mp3`).
+Each file replaces the built-in sound with the same name, and `say_*` files replace the spoken lines.
+The full list of names is in `sounds/README.txt`. Push, and the next APK build includes them.
+
 ## Get the APK
 Every push runs the **Build APK** GitHub Action. Download `SamosaParty.apk` from the
 **Releases → latest** page on your phone, open it and allow "install unknown apps".

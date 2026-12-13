@@ -464,8 +464,37 @@ function createEngine(ac) {
     setTimeout(renderNext, 0);
   })();
 
+  // ---- your own clips: files in assets/sounds/ replace the generated sound of the same name
+  // e.g. burp.mp3, crunch_1.ogg + crunch_2.ogg (variations), say_yum_1.mp3 (a voice line), music.mp3
+  const custom = {};
+  function loadFile(url) {
+    return new Promise(res => {
+      try {
+        const x = new XMLHttpRequest();
+        x.open('GET', url); x.responseType = 'arraybuffer';
+        x.onload = () => {
+          if (!x.response || !x.response.byteLength) return res(null);
+          ac.decodeAudioData(x.response, b => res(b), () => res(null));
+        };
+        x.onerror = () => res(null);
+        x.send();
+      } catch (e) { res(null); }
+    });
+  }
+  function loadCustom(files, base = 'sounds/') {
+    return Promise.all(files.filter(f => /\.(mp3|ogg|wav|m4a|aac|opus)$/i.test(f)).map(async f => {
+      const name = f.replace(/\.[^.]+$/, '').replace(/_\d+$/, '');
+      const b = await loadFile(base + f);
+      if (b) (custom[name] = custom[name] || []).push(b);
+    })).then(() => Object.keys(custom));
+  }
+  const has = name => !!(custom[name] && custom[name].length);
+
   function play(name, o = {}) {
-    const list = buffers[name];
+    const mine = custom[name] && custom[name].length ? custom[name] : null;
+    if (mine) { o = { ...o, freq: 0, vary: o.vary === 0 ? 0 : Math.min(o.vary || 0.02, 0.02) }; }
+    const list = mine || buffers[name];
+    rr[name] = rr[name] || 0;
     if (!list || !list.length) return null;
     // round robin, never the same variation twice in a row
     const b = list[rr[name] = (rr[name] + 1 + (list.length > 2 ? Math.floor(Math.random() * (list.length - 1)) : 0)) % list.length];
@@ -475,7 +504,7 @@ function createEngine(ac) {
     if (o.freq && b.root) rate = o.freq / b.root;
     if (o.vary !== 0) rate *= 1 + (Math.random() * 2 - 1) * (o.vary || 0.04);
     s.playbackRate.value = rate;
-    const g = ac.createGain(); g.gain.value = (o.vol != null ? o.vol : 1) * (LEVEL[name] || 0.5);
+    const g = ac.createGain(); g.gain.value = (o.vol != null ? o.vol : 1) * (mine ? 1 : (LEVEL[name] || 0.5));
     let node = s.connect(g);
     if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); node = node.connect(p); }
     node.connect(o.music ? musicBus : sfxBus);
@@ -489,7 +518,17 @@ function createEngine(ac) {
   const TABLA = ['ge',0,'na','tin', 'na',0,'ge','na', 'ge','ge','na','tin', 'na','tin','na',0];
   const STEP = 0.16;
   let mTimer = null, nextT = 0, mStep = 0, playing = () => true;
+  let loopSrc = null, loopGain = null;
   function tick() {
+    if (has('music')) { // your own music track loops instead of the generated tune
+      if (!loopSrc) {
+        loopGain = ac.createGain(); loopGain.gain.value = 0; loopGain.connect(musicBus);
+        loopSrc = ac.createBufferSource(); loopSrc.buffer = custom.music[0]; loopSrc.loop = true;
+        loopSrc.connect(loopGain); loopSrc.start();
+      }
+      loopGain.gain.setTargetAtTime(playing() ? 0.5 : 0, ac.currentTime, 0.1);
+      return;
+    }
     while (nextT < ac.currentTime + 0.2) {
       if (playing()) {
         const n = MELODY[mStep % MELODY.length];
@@ -504,6 +543,9 @@ function createEngine(ac) {
 
   return {
     play,
+    has,
+    loadCustom,
+    clipLength: name => has(name) ? Math.max(...custom[name].map(b => b.duration)) : 0,
     isReady: () => ready,
     setMuted(m) { master.gain.setTargetAtTime(m ? 0 : 1, ac.currentTime, 0.02); },
     duck(on) { musicBus.gain.setTargetAtTime(on ? 0.35 : 1, ac.currentTime, on ? 0.05 : 0.3); },

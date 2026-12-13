@@ -33,6 +33,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Lets the game see which sound files you put in assets/sounds/. */
+    public class Assets {
+        @JavascriptInterface
+        public String list(String dir) {
+            org.json.JSONArray a = new org.json.JSONArray();
+            try {
+                String[] names = getAssets().list(dir);
+                if (names != null) for (String n : names) a.put(n);
+            } catch (java.io.IOException ignored) { }
+            return a.toString();
+        }
+    }
+
     private void initVoice() {
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
@@ -55,9 +68,12 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(true); // lets the game read its own bundled sound files
         web.setWebViewClient(new WebViewClient());
         initVoice();
         web.addJavascriptInterface(new Voice(), "AndroidVoice");
+        web.addJavascriptInterface(new Assets(), "AndroidAssets");
         setContentView(web);
         hideBars();
         web.loadUrl("file:///android_asset/index.html");
