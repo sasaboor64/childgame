@@ -9,6 +9,16 @@ falling samosas, jalebis and laddoos. Watch out for spicy chillies 🌶 and slip
 - Golden samosa = +5, hearts give back a life, 10 catches in a row = double points.
 - Motu (deep, slow voice) and Patlu (squeaky, fast voice) talk out loud in Hindi using the phone's speech engine.
 
+## Sounds
+All sound effects are original and live in `app/src/main/assets/sfx.js`. Each one is built from a model of how
+the real sound is made, rendered into audio samples when the game starts, then played back like a sampler:
+- crispy samosa crunch (bites + crust crackle), sticky jalebi squelch, soft laddoo munch, gulp
+- a rough, throaty BURRRP, a flappy toot, banana squeak + slide whistle + thud + dizzy birds,
+  chilli fire-whoosh + crackles + steam whistle, glockenspiel dings, heavy footsteps, food plops
+- music: plucked-string melody, bass and tabla on a timer that runs off the audio clock
+- 2-4 variations per sound plus small random pitch changes, so repeats don't sound robotic. Sounds
+  pan left/right to follow Motu, and the music gets quieter while the characters talk
+
 ## Get the APK
 Every push runs the **Build APK** GitHub Action. Download `SamosaParty.apk` from the
 **Releases → latest** page on your phone, open it and allow "install unknown apps".

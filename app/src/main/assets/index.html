@@ -12,6 +12,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<script src="sfx.js"></script>
 <script>
 (() => {
 'use strict';
@@ -30,75 +31,41 @@ window.addEventListener('resize', resize);
 resize();
 
 // ---------------------------------------------------------------- SOUND
-let AC = null, muted = false, musicTimer = null;
+// Sampled sound bank lives in sfx.js (original sounds, rendered to PCM at start-up).
+let AC = null, ENG = null, muted = false, musicOn = false;
 function audio() {
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) {}
+    if (AC && window.SamosaAudio) { ENG = SamosaAudio.createEngine(AC); ENG.setMuted(muted); }
+  }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
-function tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {
-  const a = audio(); if (!a || muted) return;
-  const t = a.currentTime + delay;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t); o.stop(t + dur + 0.05);
-}
-function noise(dur, vol = 0.2, filterFreq = 1200, delay = 0) {
-  const a = audio(); if (!a || muted) return;
-  const t = a.currentTime + delay;
-  const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const s = a.createBufferSource(); s.buffer = buf;
-  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq;
-  const g = a.createGain(); g.gain.value = vol;
-  s.connect(f).connect(g).connect(a.destination);
-  s.start(t);
-}
+const panOf = x => ((x != null ? x : W / 2) / W * 2 - 1) * 0.6;
+function sfx(name, o = {}) { if (!ENG || muted) return; audio(); ENG.play(name, o); }
 const SFX = {
-  chomp() { noise(0.08, 0.35, 900); noise(0.08, 0.3, 700, 0.11); tone(180, 0.1, 'square', 0.08, 120); },
-  ding() { tone(880, 0.15, 'triangle', 0.2); tone(1320, 0.3, 'triangle', 0.2, null, 0.1); tone(1760, 0.35, 'triangle', 0.15, null, 0.2); },
-  burp() {
-    const a = audio(); if (!a || muted) return;
-    const t = a.currentTime;
-    const o = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.linearRampToValueAtTime(70, t + 0.9);
-    lfo.frequency.value = 28; lg.gain.value = 25; lfo.connect(lg).connect(o.frequency);
-    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
-    g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.05);
-    g.gain.setValueAtTime(0.35, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
-    o.connect(f).connect(g).connect(a.destination);
-    o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1);
+  eat(kind, x) {
+    const p = { pan: panOf(x) };
+    if (kind === 'jalebi') sfx('squish', p); else if (kind === 'laddoo') sfx('munch', p); else sfx('crunch', p);
+    if (Math.random() < 0.3) sfx('gulp', { ...p, delay: 0.33 });
   },
-  hot() { tone(300, 0.5, 'square', 0.12, 1400); tone(1400, 0.4, 'square', 0.1, 500, 0.45); noise(0.6, 0.15, 3000, 0.1); },
-  boing() { tone(200, 0.35, 'sine', 0.3, 700); },
-  toot() { tone(90, 0.12, 'sawtooth', 0.2, 70); tone(110, 0.25, 'sawtooth', 0.2, 60, 0.12); },
-  slip() { tone(900, 0.5, 'sine', 0.2, 150); },
-  over() { [523, 440, 349, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.2, null, i * 0.25)); },
-  pop() { tone(600, 0.08, 'sine', 0.2, 1200); }
+  golden(x) { SFX.eat('samosa', x); sfx('golden', { pan: panOf(x), delay: 0.05, vary: 0 }); },
+  heart(x) { sfx('heart', { pan: panOf(x), vary: 0 }); },
+  combo() { sfx('combo', { vary: 0 }); },
+  burp(x) { sfx('burp', { pan: panOf(x), vary: 0.08 }); },
+  hot(x) { sfx('chilli', { pan: panOf(x) }); },
+  slip(x) { sfx('slip', { pan: panOf(x), vary: 0.02 }); },
+  toot(x) { sfx('fart', { pan: panOf(x) - 0.2, vary: 0.12 }); },
+  boing() { sfx('boing'); },
+  pop() { sfx('pop', { vary: 0.1 }); },
+  step(x) { sfx('step', { pan: panOf(x), vary: 0.08, vol: 0.7 + Math.min(motu.fat, 9) * 0.05 }); },
+  plop(x) { sfx('plop', { pan: panOf(x), vary: 0.1 }); },
+  over() { sfx('over', { vary: 0 }); }
 };
-// cheerful looping tune
-const MELODY = [523,0,659,0,784,659,523,0, 587,0,698,0,880,698,587,0, 523,0,659,784,1047,0,784,659, 698,659,587,523,587,0,0,0];
-const BASS = [131,196,147,220,131,196,175,196];
-let mStep = 0;
-function startMusic() {
-  stopMusic();
-  musicTimer = setInterval(() => {
-    if (state !== 'play' || muted) { mStep++; return; }
-    const n = MELODY[mStep % MELODY.length];
-    if (n) tone(n, 0.16, 'triangle', 0.05);
-    if (mStep % 4 === 0) tone(BASS[(mStep / 4) % BASS.length], 0.3, 'sine', 0.08);
-    mStep++;
-  }, 160);
-}
-function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
+function startMusic() { if (ENG) { ENG.startMusic(() => state === 'play' && !muted); musicOn = true; } }
 
 // ---------------------------------------------------------------- GAME STATE
-let overAt = 0;
+let overAt = 0, ducked = false;
 let state = 'title'; // title | play | paused | over
 let score = 0, best = 0, lives = 3, combo = 0, eaten = 0, time = 0, spawnT = 0, level = 1;
 try { best = +localStorage.getItem('samosaBest') || 0; } catch (e) {}
@@ -229,17 +196,17 @@ function catchItem(it) {
   const k = KINDS[it.kind];
   const mp = mouthPos();
   if (k.heart) {
-    lives = Math.min(3, lives + 1); SFX.ding();
+    lives = Math.min(3, lives + 1); SFX.heart(it.x);
     say('+1 ❤', mp.x, mp.y - 10 * U, '#ff4f7b', 8); burst(it.x, it.y, '#ff4f7b', 14); talk('motu', 'heart', true);
     return;
   }
   if (k.bad) {
     combo = 0; lives--; shake = 0.5;
     if (k.slip) {
-      motu.slip = 1.4; SFX.slip();
+      motu.slip = 1.4; SFX.slip(motu.x);
       talk('motu', 'slip', true); talk('patlu', 'slipP', true, 1500);
     } else {
-      motu.hot = 2.2; SFX.hot();
+      motu.hot = 2.2; SFX.hot(motu.x);
       talk('motu', 'hot', true); talk('patlu', 'hotP', true, 2300);
     }
     if (lives <= 0) { setTimeout(gameOver, 900); }
@@ -249,20 +216,20 @@ function catchItem(it) {
   const pts = k.pts * (combo >= 10 ? 2 : 1);
   score += pts;
   motu.mouth = 0.25; motu.fat += 0.5; motu.bounce = 0.3;
-  if (it.kind === 'golden') { SFX.ding(); burst(it.x, it.y, '#ffd700', 22, 55); say('+' + pts, mp.x, mp.y - 12 * U, '#ffd700', 10); talk('motu', 'golden', true); }
-  else { SFX.chomp(); burst(it.x, it.y, '#d9902f', 8); say('+' + pts, mp.x, mp.y - 12 * U, '#fff', 8); if (Math.random() < 0.5) talk('motu', 'yum'); }
-  if (combo === 10) { say('x2', W / 2, H * 0.35, '#7cff6b', 12); SFX.ding(); talk('patlu', 'combo', true); }
+  if (it.kind === 'golden') { SFX.golden(it.x); burst(it.x, it.y, '#ffd700', 22, 55); say('+' + pts, mp.x, mp.y - 12 * U, '#ffd700', 10); talk('motu', 'golden', true); }
+  else { SFX.eat(it.kind, it.x); burst(it.x, it.y, '#d9902f', 8); say('+' + pts, mp.x, mp.y - 12 * U, '#fff', 8); if (Math.random() < 0.5) talk('motu', 'yum'); }
+  if (combo === 10) { say('x2', W / 2, H * 0.35, '#7cff6b', 12); SFX.combo(); talk('patlu', 'combo', true); }
   if (eaten % 8 === 0) {
     setTimeout(() => {
       if (state !== 'play') return;
-      motu.burp = 1.2; SFX.burp(); shake = 0.35;
+      motu.burp = 1.2; SFX.burp(motu.x); shake = 0.35;
       talk('motu', 'burp', true, 1000); talk('patlu', 'burpP', true, 2600);
       motu.fat = Math.max(0, motu.fat - 3);
     }, 350);
   } else if (eaten % 13 === 0) {
     setTimeout(() => {
       if (state !== 'play') return;
-      SFX.toot(); say('💨', motu.x - 14 * U, groundY() - 6 * U, '#d8ff9e', 9);
+      SFX.toot(motu.x); say('💨', motu.x - 14 * U, groundY() - 6 * U, '#d8ff9e', 9);
       talk('motu', 'toot', true, 500); talk('patlu', 'tootP', true, 1900);
       for (let i = 0; i < 6; i++) parts.push({ x: motu.x - 12 * U, y: groundY() - 6 * U, vx: -Math.random() * 30 * U, vy: -Math.random() * 10 * U, t: 1, c: 'rgba(170,230,120,0.7)', r: (3 + Math.random() * 3) * U });
     }, 300);
@@ -281,10 +248,10 @@ let touching = false;
 function pointer(x, y, down) {
   if (state === 'title' || state === 'over') {
     const onBtn = Math.abs(x - W / 2) < 36 * U && y > H * 0.62 - 22 * U && y < H * 0.62 - 4 * U;
-    if (down && !(state === 'over' && (performance.now() - overAt < 1200 || !onBtn))) { audio(); SFX.boing(); resetGame(); state = 'play'; if (!musicTimer) startMusic(); }
+    if (down && !(state === 'over' && (performance.now() - overAt < 1200 || !onBtn))) { audio(); SFX.boing(); resetGame(); state = 'play'; if (!musicOn) startMusic(); }
     return;
   }
-  if (down && hitMute(x, y)) { muted = !muted; if (muted) hush(); SFX.pop(); return; }
+  if (down && hitMute(x, y)) { muted = !muted; if (muted) hush(); if (ENG) ENG.setMuted(muted); if (!muted) SFX.pop(); return; }
   if (down && hitPause(x, y)) { state = state === 'paused' ? 'play' : 'paused'; SFX.pop(); return; }
   if (state === 'paused') { if (down) state = 'play'; return; }
   motu.tx = x;
@@ -312,6 +279,8 @@ function update(dt) {
   time += dt;
   clouds.forEach(c => { c.x += c.v * dt; if (c.x > 1.2) c.x = -0.2; });
   talking.motu = Math.max(0, talking.motu - dt); talking.patlu = Math.max(0, talking.patlu - dt);
+  const talkingNow = talking.motu > 0 || talking.patlu > 0;
+  if (ENG && talkingNow !== ducked) { ducked = talkingNow; ENG.duck(ducked); }
   patlu.run += dt;
   if (state !== 'play') { motu.bounce = Math.max(0, motu.bounce - dt); return; }
 
@@ -323,6 +292,9 @@ function update(dt) {
   const speed = motu.slip > 0 ? 0 : (motu.hot > 0 ? 14 : 10);
   const dx = motu.tx - motu.x;
   motu.x += dx * Math.min(1, dt * speed);
+  const moved = Math.abs(dx * Math.min(1, dt * speed));
+  motu.stepDist = (motu.stepDist || 0) + moved;
+  if (motu.stepDist > 16 * U && motu.slip <= 0) { motu.stepDist = 0; SFX.step(motu.x); }
   if (Math.abs(dx) > 1) motu.dir = dx > 0 ? 1 : -1;
   const br = bellyR();
   motu.x = Math.max(br, Math.min(W - br, motu.x));
@@ -347,7 +319,7 @@ function update(dt) {
     }
     if (it.y > groundY() + 5 * U) {
       items.splice(i, 1);
-      if (!KINDS[it.kind].bad && !KINDS[it.kind].heart) { combo = 0; burst(it.x, groundY(), '#c98b3a', 5, 20); }
+      if (!KINDS[it.kind].bad && !KINDS[it.kind].heart) { combo = 0; burst(it.x, groundY(), '#c98b3a', 5, 20); SFX.plop(it.x); }
     }
   }
   for (let i = parts.length - 1; i >= 0; i--) {
