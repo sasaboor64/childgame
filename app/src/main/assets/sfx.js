@@ -442,8 +442,9 @@ function createEngine(ac) {
   comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
   master.connect(comp).connect(ac.destination);
   const sfxBus = ac.createGain(), musicBus = ac.createGain();
-  sfxBus.connect(master); musicBus.connect(master);
-  musicBus.gain.value = 1;
+  const musicVol = ac.createGain(); // the player's music volume setting
+  sfxBus.connect(master); musicBus.connect(musicVol).connect(master);
+  musicBus.gain.value = 1; musicVol.gain.value = 0.4;
 
   const buffers = {}, rr = {};
   let ready = false;
@@ -548,7 +549,9 @@ function createEngine(ac) {
     clipLength: name => has(name) ? Math.max(...custom[name].map(b => b.duration)) : 0,
     isReady: () => ready,
     setMuted(m) { master.gain.setTargetAtTime(m ? 0 : 1, ac.currentTime, 0.02); },
-    duck(on) { musicBus.gain.setTargetAtTime(on ? 0.35 : 1, ac.currentTime, on ? 0.05 : 0.3); },
+    // music drops to a fifth while someone talks so the voices are easy to hear
+    duck(on) { musicBus.gain.setTargetAtTime(on ? 0.2 : 1, ac.currentTime, on ? 0.04 : 0.4); },
+    setMusicVolume(v) { musicVol.gain.setTargetAtTime(v, ac.currentTime, 0.05); },
     startMusic(isPlaying) {
       if (mTimer) return;
       playing = isPlaying || playing;

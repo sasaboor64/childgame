@@ -17,7 +17,8 @@ the real sound is made, rendered into audio samples when the game starts, then p
   chilli fire-whoosh + crackles + steam whistle, glockenspiel dings, heavy footsteps, food plops
 - music: plucked-string melody, bass and tabla on a timer that runs off the audio clock
 - 2-4 variations per sound plus small random pitch changes, so repeats don't sound robotic. Sounds
-  pan left/right to follow Motu, and the music gets quieter while the characters talk
+  pan left/right to follow Motu, and the music drops way down while the characters talk
+- the ♪ button (top right) sets music to High, Medium, Low or Off; the game remembers your choice
 
 ### Use your own sound files
 Drop audio files into `app/src/main/assets/sounds/` (e.g. `burp.mp3`, `crunch_1.mp3`, `say_yum.mp3`, `music.mp3`).

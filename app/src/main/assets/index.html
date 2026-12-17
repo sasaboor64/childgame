@@ -33,10 +33,14 @@ resize();
 // ---------------------------------------------------------------- SOUND
 // Sampled sound bank lives in sfx.js (original sounds, rendered to PCM at start-up).
 let AC = null, ENG = null, muted = false, musicOn = false;
+// Music volume steps for the 🎵 button: high, medium, low, off
+const MUSIC_LEVELS = [{ v: 0.75, name: 'Music: High' }, { v: 0.4, name: 'Music: Medium' }, { v: 0.18, name: 'Music: Low' }, { v: 0, name: 'Music: Off' }];
+let musicLevel = 1;
+try { const m = localStorage.getItem('samosaMusic'); if (m !== null && MUSIC_LEVELS[+m]) musicLevel = +m; } catch (e) {}
 function audio() {
   if (!AC) {
     try { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) {}
-    if (AC && window.SamosaAudio) { ENG = SamosaAudio.createEngine(AC); ENG.setMuted(muted); loadMySounds(); }
+    if (AC && window.SamosaAudio) { ENG = SamosaAudio.createEngine(AC); ENG.setMuted(muted); ENG.setMusicVolume(MUSIC_LEVELS[musicLevel].v); loadMySounds(); }
   }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
@@ -262,6 +266,14 @@ function pointer(x, y, down) {
     return;
   }
   if (down && hitMute(x, y)) { muted = !muted; if (muted) hush(); if (ENG) ENG.setMuted(muted); if (!muted) SFX.pop(); return; }
+  if (down && hitMusic(x, y)) {
+    musicLevel = (musicLevel + 1) % MUSIC_LEVELS.length;
+    try { localStorage.setItem('samosaMusic', musicLevel); } catch (e) {}
+    if (ENG) ENG.setMusicVolume(MUSIC_LEVELS[musicLevel].v);
+    texts = texts.filter(t => !t.msg.startsWith('Music:'));
+    say(MUSIC_LEVELS[musicLevel].name, W - btnSize() * 3, btnSize() * 2.2, '#fff', 5.5);
+    SFX.pop(); return;
+  }
   if (down && hitPause(x, y)) { state = state === 'paused' ? 'play' : 'paused'; SFX.pop(); return; }
   if (state === 'paused') { if (down) state = 'play'; return; }
   motu.tx = x;
@@ -283,6 +295,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) windo
 function btnSize() { return 11 * U; }
 function hitMute(x, y) { const b = btnSize(); return x > W - b * 1.2 && y < b * 1.2 + 4; }
 function hitPause(x, y) { const b = btnSize(); return x > W - b * 2.4 && x < W - b * 1.2 && y < b * 1.2 + 4; }
+function hitMusic(x, y) { const b = btnSize(); return x > W - b * 3.6 && x < W - b * 2.4 && y < b * 1.2 + 4; }
 
 // ---------------------------------------------------------------- UPDATE
 function update(dt) {
@@ -583,6 +596,16 @@ function drawHUD() {
   text(muted ? '🔇' : '🔊', W - b * 0.65, 4 + b / 2, 5.5, '#000', 'center', 'rgba(0,0,0,0)');
   roundRect(W - b * 2.3, 4, b, b, 3 * U, 'rgba(255,255,255,0.8)', '#555', 2);
   text(state === 'paused' ? '▶' : 'II', W - b * 1.8, 4 + b / 2, 5.5, '#333', 'center', 'rgba(0,0,0,0)');
+  // music button: note + volume bars, red slash when off
+  const mx = W - b * 3.45, bars = 3 - musicLevel;
+  roundRect(mx, 4, b, b, 3 * U, 'rgba(255,255,255,0.8)', '#555', 2);
+  text('♪', mx + b * 0.36, 4 + b * 0.5, 5.5, '#333', 'center', 'rgba(0,0,0,0)');
+  for (let i = 0; i < 3; i++) {
+    const bh = b * (0.18 + i * 0.13);
+    ctx.fillStyle = i < bars ? '#3fa34a' : 'rgba(0,0,0,0.15)';
+    ctx.fillRect(mx + b * (0.62 + i * 0.11), 4 + b * 0.78 - bh, b * 0.08, bh);
+  }
+  if (!bars) { ctx.strokeStyle = '#e8201a'; ctx.lineWidth = 0.9 * U; ctx.beginPath(); ctx.moveTo(mx + b * 0.18, 4 + b * 0.18); ctx.lineTo(mx + b * 0.82, 4 + b * 0.82); ctx.stroke(); }
 }
 
 function drawTitle() {
